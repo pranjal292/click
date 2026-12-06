@@ -95,6 +95,84 @@ And from the command line:
    more about how to handle files in parameters.
 ```
 
+(optional-before-variadic)=
+
+### Optional Arguments Before Variadics
+
+Positional arguments do not have flag names, so Click assigns tokens to
+arguments before a variadic (`nargs=-1`) argument strictly from left to right.
+Placing an optional argument (one with `required=False` or a `default`) before
+a variadic argument therefore introduces parsing ambiguity.
+
+#### Before a Required Variadic Argument
+
+An optional argument declared before a required variadic argument
+(`nargs=-1, required=True`) is ambiguous to parse and is disallowed. Given
+positional tokens on the command line, the parser cannot tell whether the
+caller intended to set the optional argument or omit it and pass every token to
+the variadic argument. Because preceding arguments are filled first from left to
+right, the optional argument's default could never be used whenever the
+variadic argument receives values.
+
+```{versionchanged} 9.0
+Declaring an optional argument before a required variadic argument raises
+{exc}`TypeError` when parsing. Before Click 9.0, the optional argument consumed
+the first token and the required variadic raised {exc}`MissingParameter` when
+too few tokens remained.
+```
+
+Use an {ref}`option <options>` instead of an optional positional argument
+whenever a parameter before a required variadic argument needs a default:
+
+```python
+# Disallowed: optional UNIT before required variadic CITIES...
+@click.command()
+@click.argument("unit", default="celsius")
+@click.argument("cities", nargs=-1, required=True)
+def weather(unit: str, cities: tuple[str, ...]) -> None: ...
+
+
+# Recommended: use an option instead
+@click.command()
+@click.option("--unit", default="celsius")
+@click.argument("cities", nargs=-1, required=True)
+def weather(unit: str, cities: tuple[str, ...]) -> None: ...
+```
+
+#### Before an Optional Variadic Argument
+
+An optional argument before an *optional* variadic argument (`nargs=-1`, the
+default) is allowed because calling the command with no arguments uses the
+optional argument's default and passes `()` to the variadic argument.
+
+```{warning}
+Use an optional argument before an optional variadic argument sparingly.
+Because tokens before `nargs=-1` are always filled first from left to right,
+passing *any* positional arguments assigns the first token to the optional
+argument before the variadic argument can receive anything. Callers cannot
+pass values to the variadic argument while keeping the optional argument's
+default; use an {ref}`option <options>` instead when callers should be able
+to omit it independently.
+```
+
+```{eval-rst}
+.. click:example::
+
+    @click.command()
+    @click.argument("unit", default="celsius")
+    @click.argument("cities", nargs=-1)
+    def weather(unit: str, cities: tuple[str, ...]) -> None:
+        click.echo(f"{unit}: {cities}")
+
+And from the command line:
+
+.. click:run::
+
+    invoke(weather, args=[])
+    invoke(weather, args=["kelvin"])
+    invoke(weather, args=["kelvin", "paris", "london"])
+```
+
 ## Argument Escape Sequences
 
 If you want to process arguments that look like options, like a file
